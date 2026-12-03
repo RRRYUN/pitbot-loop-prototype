@@ -13,6 +13,18 @@ html, body {
   font-family: 'Pretendard', -apple-system, sans-serif;
 }
 body { position: fixed; inset: 0; }
+/* iOS 26~27 홈 화면 앱 버그(WebKit 301108): 상태 바 뒤까지 그리는 앱(black-translucent)은 문서가 화면보다 짧으면
+   화면 높이를 상태 바만큼(16 Pro 62px) 덜 주고 그 아래 띠는 아예 그리지 않음 → 하단 버튼이 그만큼 떠 보임.
+   문서를 화면 높이만큼 길게 잡아 두면 iOS가 화면 전체를 줌(frappe-ui #1289 시뮬레이터, collie #355 실기기).
+   100lvh 상한: 상태 바가 불투명한 앱에서 스크롤이 생기지 않게(WebKit 316008).
+   app.js가 실제 높이를 재서 → 안 되면 html.sa-open(문서 스크롤 허용)으로 한 번 더 → 그래도 안 되면 html.sa-off로 원래대로 */
+@media (display-mode: standalone) {
+  html:not(.sa-off) { height: auto; min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+}
+html.sa:not(.sa-off) { height: auto; min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+html.sa-open, html.sa-open body { overflow: visible; }
+#diag { position: fixed; z-index: 200; left: 8px; right: 8px; top: 50%; transform: translateY(-50%); padding: 14px 16px; border-radius: 14px;
+  background: rgba(20,20,24,.92); color: #fff; font: 12px/1.55 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
 #app { position: absolute; left: 0; top: 0; width: 402px; height: var(--vh); overflow: hidden; background: #F7F7FB; }
 /* 파일을 받는 동안: 홈 화면 앱 시작 그림(물결 첫 장면)이 그대로 이어지게. 스플래시가 붙으면 지움 */
 #boot { position: absolute; inset: 0; z-index: 100; background: #FF6B12 url('assets/splash/wave_poster.jpg') center / cover no-repeat; }

@@ -73,10 +73,46 @@
     document.documentElement.style.setProperty('--vh', VHD + 'px');
     document.documentElement.style.setProperty('--crop', CROP + 'px');
   }
-  fit();
+  // ---------- iOS 홈 화면 앱: 화면 아래 빈 띠 없애기(WebKit 301108) ----------
+  // 상태 바 뒤까지 그리는 홈 화면 앱인데(안전 영역 위 > 0) 그려지는 높이가 기기 높이보다 짧으면 이 버그.
+  // 1단계 style.css: 문서를 화면 높이만큼 길게 → 2단계: 기기 높이 px로 직접 + 문서 스크롤 허용 → 3단계: 스크롤 살짝 건드려 다시 재게
+  // → 2.6초까지 안 되면 원래대로(짧은 높이에 맞춰 버튼이 가려지지 않게, 문서 스크롤 막기)
+  const root = document.documentElement;
+  const STANDALONE = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || !!qs.get('sa');
+  if (STANDALONE) root.classList.add('sa');
+  let TALL = 'off';                     // off(해당 없음) · try(짧음, 고치는 중) · ok(화면 전체) · fail(안 됨 → 원래대로)
+  const tallLog = [];
+  const devH = () => (window.innerWidth < window.innerHeight ? screen.height : screen.width);   // 세로로 든 기기 높이
+  function tallState() {
+    if (!STANDALONE || FW || FR || TALL === 'fail') return TALL;
+    const a = area();
+    const s = a.top <= 0 ? 'off' : a.H >= devH() - 2 ? 'ok' : 'try';   // 위 안전 영역 0 = 상태 바 불투명·시스템 띠 → 원래 상태 바 아래에서 시작
+    if (s !== TALL) { TALL = s; tallLog.push(s + '@' + Math.round(performance.now()) + ' h' + Math.round(a.H)); }
+    return TALL;
+  }
+  let nudging = false;
+  function tallStep(stage) {
+    fit();
+    if (tallState() !== 'try') return;
+    if (stage === 2) { root.style.minHeight = devH() + 'px'; root.classList.add('sa-open'); tallLog.push('open'); }
+    if (stage === 3) { nudging = true; window.scrollTo(0, 1); requestAnimationFrame(() => { window.scrollTo(0, 0); nudging = false; }); tallLog.push('nudge'); }
+    if (stage === 4) {
+      TALL = 'fail'; tallLog.push('fail');
+      root.style.minHeight = ''; root.classList.remove('sa-open'); root.classList.add('sa-off');
+      window.scrollTo(0, 0); fitKey = ''; fit();
+    }
+  }
+  const refit = () => { fit(); tallState(); };
+  refit();
+  if (STANDALONE) {
+    [[500, 2], [1300, 3], [2600, 4], [4000, 0]].forEach(([t, s]) => setTimeout(() => tallStep(s), t));
+    // 화면 높이가 기기 높이와 같아진 뒤 문서가 1px이라도 남으면 스크롤되지 않게 늘 맨 위로
+    window.addEventListener('scroll', () => { if (!nudging && (window.scrollX || window.scrollY)) window.scrollTo(0, 0); }, { passive: true });
+  }
   // 크기는 기기를 돌리거나 창 크기가 바뀔 때만 다시 잼(키보드·확대가 없는 화면이라 visualViewport는 안 봄)
-  window.addEventListener('resize', fit);
-  window.addEventListener('orientationchange', () => setTimeout(fit, 300));
+  window.addEventListener('resize', refit);
+  window.addEventListener('orientationchange', () => setTimeout(refit, 300));
+  if (window.ResizeObserver) new ResizeObserver(refit).observe(document.body);
   // getBoundingClientRect 값 ÷ zr() = 디자인 px. 크롬은 확대가 반영된 값(zr=Z), 사파리(WebKit)는 확대 전 값(zr=1)을 줌.
   // 손가락 위치(clientX·Y)는 두 브라우저 모두 실제 화면 px라서 디자인 px로 바꿀 때는 Z로 나눔.
   const zr = () => (app.getBoundingClientRect().width / 402) || Z || 1;
@@ -804,6 +840,29 @@
   }
   idle();
 
+  // ---------- 숨은 진단 창: 세 손가락으로 화면을 짚으면 열고 닫음(실제 아이폰에서 높이 값 확인용, 전시 관람객은 쓸 일 없음) ----------
+  function diagText() {
+    const a = area(), pr = (v) => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;height:' + v; document.body.appendChild(d); const h = d.getBoundingClientRect().height; d.remove(); return Math.round(h * 10) / 10; };
+    const ios = (navigator.userAgent.match(/OS (\d+[_\d]*) like Mac/) || [])[1];
+    const ab = app.getBoundingClientRect();
+    return ['LOOP 진단  v' + ((document.querySelector('script[src*="app.js"]') || {}).src || '').split('v=')[1],
+      'iOS ' + (ios ? ios.replace(/_/g, '.') : '-') + '  홈화면앱 ' + (navigator.standalone === true) + ' / ' + (window.matchMedia && matchMedia('(display-mode: standalone)').matches),
+      '기기 ' + screen.width + '×' + screen.height + '  창 ' + window.innerWidth + '×' + window.innerHeight,
+      'body ' + Math.round(a.W) + '×' + Math.round(a.H * 10) / 10 + '  vv ' + (window.visualViewport ? Math.round(visualViewport.height * 10) / 10 : '-'),
+      'lvh ' + pr('100lvh') + '  svh ' + pr('100svh') + '  dvh ' + pr('100dvh') + '  vh ' + pr('100vh'),
+      '안전영역 위 ' + a.top + '  아래 ' + a.bot,
+      '문서 ' + root.scrollHeight + '  스크롤 ' + window.scrollY + '  min-h ' + getComputedStyle(root).minHeight,
+      '앱 아래끝 ' + Math.round((ab.top + ab.height * (Z / zr())) * 10) / 10 + '  Z ' + Math.round(Z * 1000) / 1000 + '  CROP ' + CROP + '  VHD ' + Math.round(VHD),
+      '맞춤 ' + TALL + '  ' + tallLog.join(' · '),
+      '', '(세 손가락으로 다시 짚으면 닫힘)'].join('\n');
+  }
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 3) return;
+    const old = document.getElementById('diag');
+    if (old) { old.remove(); return; }
+    const d = document.createElement('div'); d.id = 'diag'; d.textContent = diagText(); document.body.appendChild(d);
+  }, { passive: true });
+
   // ---------- 개발용 ----------
   if (qs.get('hot')) document.body.classList.add('showhot');
   if (qs.get('list')) {
@@ -813,7 +872,7 @@
   }
   window.__proto = { show, vars, run, S, IX, playSplash, splashParams, TL,
     // 개발·점검용: 처음 상태로 되돌리기, 화면 넘김 중인지, 배율
-    reset() { clearTimers(); resetVars(); hist.length = 0; closeOverlay(true); }, busy: () => busy, geo: () => ({ Z, CROP, VHD, zr: zr() }) };
+    reset() { clearTimers(); resetVars(); hist.length = 0; closeOverlay(true); }, busy: () => busy, geo: () => ({ Z, CROP, VHD, zr: zr(), TALL, tallLog: tallLog.slice() }), diagText };
   if (qs.get('clicks')) {
     const list = qs.get('clicks').split(',');
     let i = 0;
