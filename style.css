@@ -1,0 +1,56 @@
+@font-face {
+  font-family: 'Pretendard';
+  src: url('assets/fonts/PretendardVariable.woff2') format('woff2-variations');
+  font-weight: 45 920;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  height: 100%; overflow: hidden; background: #FF6B12;
+  overscroll-behavior: none; touch-action: manipulation;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+  font-family: 'Pretendard', -apple-system, sans-serif;
+}
+body { position: fixed; inset: 0; }
+#app { position: absolute; left: 0; top: 0; width: 402px; height: var(--vh); overflow: hidden; background: #F7F7FB; }
+.screen { position: absolute; left: 0; top: 0; width: 402px; height: var(--vh); overflow: hidden; }
+.scroller { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.scroller.noscroll { overflow: hidden; }
+.fixed { position: absolute; inset: 0; pointer-events: none; }
+.fixed > * { pointer-events: auto; }
+[hidden] { display: none !important; }
+[data-scroll] { scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+::-webkit-scrollbar { display: none; width: 0; height: 0; }
+img, svg { -webkit-user-drag: none; }
+.hit { cursor: pointer; }
+.toast { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); width: max-content; max-width: 340px; z-index: 50;
+  background: rgba(17,17,17,.88); color: #fff; font: 500 14px/20px 'Pretendard', -apple-system, sans-serif; padding: 12px 18px; border-radius: 14px;
+  text-align: center; pointer-events: none; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+/* 조건이 안 맞은 버튼: Figma 'Disabled' 버튼과 같은 색 */
+.is-off { background: #ECEEF1 !important; outline-color: transparent !important; cursor: default; }
+.is-off div { color: #A6A6A6 !important; }
+/* 웹에서 붙인 '고른 칩' 모양 = Figma 선택 칩(옅은 주황 바탕·주황 테두리·주황 글자) */
+.sel-chip { background: #FFF7F2 !important; outline: 1px solid #FF6B12 !important; outline-offset: -1px !important; box-shadow: none !important; }
+.sel-chip div { color: #FF6B12 !important; }
+/* 바텀시트: 아래 화면 위에 덮일 때는 시트 화면의 바탕·머리를 숨김(아래 화면이 그대로 보임) */
+.screen.over { background: transparent !important; }
+.screen.over > .scroller, .screen.over > .fixed > :not(.sheet-wrap) { visibility: hidden; }
+.sheet-body { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.sheet-hdr { touch-action: none; }
+.hit-sm::after { content: ''; position: absolute; left: -12px; right: -12px; top: -12px; bottom: -12px; }
+/* 스플래시: 온라인전시 히어로 영상 splash — 물결 영상 + Figma 로고 벡터 */
+.splash { background: #FF6B12 url('assets/splash/wave_poster.jpg') center / cover no-repeat; }
+.sp-wave { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; background: transparent; }
+.sp-logo { position: absolute; left: 0; top: calc((var(--vh) - 874px) / 2); width: 402px; height: 874px; pointer-events: none; }
+.sp-svg { display: block; overflow: visible; }
+/* 개발용: ?hot=1 이면 누르는 곳 표시 */
+.showhot .hit { outline: 2px solid rgba(255,107,18,.7) !important; outline-offset: -2px !important; }
+#devlist { position: fixed; z-index: 99; right: 4px; top: 4px; max-height: 90vh; overflow: auto; background: rgba(0,0,0,.75); color: #fff; font: 11px/1.5 -apple-system; padding: 6px 8px; border-radius: 8px; }
+#devlist a { color: #fff; display: block; text-decoration: none; }
+/* 넓은 화면(컴퓨터로 볼 때): 폰 크기로 가운데, 바깥은 테마에 맞춘 무채색 */
+:root { --sur: #E9E9ED; --ring: rgba(0,0,0,.08); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sur: #141416; --ring: rgba(255,255,255,.12); } }
+:root[data-theme="dark"] { --sur: #141416; --ring: rgba(255,255,255,.12); }
+html.framed, html.framed body { background: var(--sur) !important; }
+html.framed #app { border-radius: 56px; box-shadow: 0 0 0 1px var(--ring); }
