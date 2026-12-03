@@ -18,54 +18,70 @@
   const EASE_INOUT = 'cubic-bezier(.45,0,.25,1)';
   const FIRST = ORDER.find(id => /^01-01/.test(S[id].name)) || ORDER[0];
 
-  // ---------- 화면 크기: 디자인 폭 402 → 기기 폭, 높이는 화면 끝까지 ----------
-  let Z = 1;
+  // ---------- 화면 크기 ----------
+  // 폭: 디자인 402 → 기기 폭. 높이: 브라우저가 실제로 그려 주는 영역(position:fixed인 body의 크기) 끝까지.
+  // 기기 높이(screen.height)는 쓰지 않음 — iOS 26.1 이후 일부 버전은 홈 화면 앱 맨 위에 시스템 띠를 그리고 웹 화면을 그만큼 내려서,
+  // 기기 높이로 잡으면 아래 버튼이 화면 밖으로 밀려 가려짐(WebKit 버그 301994).
+  // 상태 바 자리: 웹 화면이 상태 바 뒤까지 그려지면(안전 영역 위 > 0) 디자인 그대로 두고,
+  // 상태 바 아래에서 시작하면(사파리 탭·시스템 띠) 디자인 속 상태 바 칸(54)을 위로 잘라 내 머리가 빈칸 없이 바로 붙게 함.
+  // 바탕색(html·body·theme-color)은 바꾸지 않음 — 사파리 26은 위·아래 막대 색을 body 바탕에서 가져가서, 바꾸면 막대 색이 화면마다 바뀜.
+  const SB = 54;
+  let Z = 1, CROP = 0, VHD = 874;   // VHD: 화면 높이(디자인 px, 잘라 낸 상태 바 칸 포함)
   const FW = +qs.get('w') || 0, FH = +qs.get('h') || 0;   // 개발용: 기기 크기 강제
-  const STANDALONE = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+  const SAT = qs.get('sat');                                // 개발용: 위 안전 영역(상태 바 뒤까지 그려지는지) 강제
   // 넓은 화면(노트북·태블릿, Claude 페이지를 컴퓨터로 볼 때): 402×874 폰 크기로 가운데에 놓음. 폰에서는 그대로 꽉 채움
   let FR = false;
   const isFramed = () => !FW && (window.innerWidth > 560 || window.innerWidth > window.innerHeight * .72);
-  function vw() { return FW || (FR ? 402 * Z : window.innerWidth); }
-  function vh() {
-    if (FH) return FH;
-    if (FR) return 874 * Z;
-    const v = window.visualViewport ? window.visualViewport.height : 0;
-    let h = Math.max(window.innerHeight, document.documentElement.clientHeight, v);
-    if (STANDALONE) h = Math.max(h, screen.height);
-    return h;
+  const SAB = qs.get('sab');                                // 개발용: 아래 안전 영역 강제
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+  document.body.appendChild(probe);
+  function area() {
+    if (FW) return { W: FW, H: FH || 874, top: SAT != null ? +SAT : 59, bot: SAB != null ? +SAB : 34 };
+    const r = document.body.getBoundingClientRect(), cs = getComputedStyle(probe);
+    return { W: r.width || window.innerWidth, H: r.height || window.innerHeight,
+      top: SAT != null ? +SAT : parseFloat(cs.height) || 0, bot: SAB != null ? +SAB : parseFloat(cs.paddingBottom) || 0 };
   }
+  let fitKey = '';
   function fit() {
     FR = isFramed();
     document.documentElement.classList.toggle('framed', FR);
     if (FR) {
       const W = window.innerWidth, H = window.innerHeight;
+      const k = 'F' + W + 'x' + H; if (k === fitKey) return; fitKey = k;
       Z = Math.max(.3, Math.min(1, (H - 40) / 874, (W - 32) / 402));
+      CROP = 0;
       app.style.zoom = Z;
       app.style.left = ((W - 402 * Z) / 2 / Z) + 'px';
       app.style.top = ((H - 874 * Z) / 2 / Z) + 'px';
+      VHD = 874;
       document.documentElement.style.setProperty('--vh', '874px');
+      document.documentElement.style.setProperty('--crop', '0px');
       return;
     }
-    Z = vw() / 402;
+    const a = area();
+    const k = a.W + 'x' + a.H + '/' + a.top + '/' + a.bot; if (k === fitKey) return; fitKey = k;
+    Z = a.W / 402;
+    CROP = a.top > 0 ? 0 : SB;
+    // 아래: 디자인에는 홈 바 칸(34)이 들어 있음. 그보다 큰 것이 아래를 덮으면(예: 사파리 떠 있는 탭 막대) 그만큼 화면을 줄여 버튼이 안 가려지게
+    const lift = a.bot / Z > 34 + 8 ? a.bot / Z - 34 : 0;
+    a.H -= lift * Z;
     app.style.zoom = Z;
-    app.style.left = app.style.top = '';
-    document.documentElement.style.setProperty('--vh', (vh() / Z) + 'px');
+    app.style.left = '0px';
+    app.style.top = (-CROP) + 'px';
+    VHD = a.H / Z + CROP;
+    document.documentElement.style.setProperty('--vh', VHD + 'px');
+    document.documentElement.style.setProperty('--crop', CROP + 'px');
   }
   fit();
+  // 크기는 기기를 돌리거나 창 크기가 바뀔 때만 다시 잼(키보드·확대가 없는 화면이라 visualViewport는 안 봄)
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', () => setTimeout(fit, 300));
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
-  const zr = () => (app.getBoundingClientRect().width / 402) || Z || 1;   // 실제로 보이는 배율
-
-  // 화면 밖(아래 홈 바 자리·사파리 도구 막대 뒤)도 지금 화면 색으로 칠해서 검은 띠가 안 보이게
-  const themeMeta = document.querySelector('meta[name="theme-color"]');
-  function colorsOf(bg) { return (bg || '').match(/rgba?\([^)]*\)|#[0-9a-fA-F]{3,8}/g) || []; }
-  function setBg(bg) {
-    const c = colorsOf(bg), top = c[0] || '#F7F7FB', bottom = c[c.length - 1] || top;
-    document.documentElement.style.background = bottom;
-    document.body.style.background = bottom;
-    if (themeMeta) themeMeta.setAttribute('content', top);
-  }
+  // getBoundingClientRect 값 ÷ zr() = 디자인 px. 크롬은 확대가 반영된 값(zr=Z), 사파리(WebKit)는 확대 전 값(zr=1)을 줌.
+  // 손가락 위치(clientX·Y)는 두 브라우저 모두 실제 화면 px라서 디자인 px로 바꿀 때는 Z로 나눔.
+  const zr = () => (app.getBoundingClientRect().width / 402) || Z || 1;
+  const bootEl = document.getElementById('boot');
+  const unboot = () => { if (bootEl && bootEl.isConnected) bootEl.remove(); };
 
   // ---------- 변수 ----------
   const vars = {};
@@ -136,7 +152,7 @@
     for (const c of inner.querySelectorAll('div')) { const r = c.getBoundingClientRect(); if (r.height && r.width) max = Math.max(max, (r.bottom - top) / k); }
     inner.style.height = Math.max(h0, h0 + max - (+inner.dataset.cb)) + 'px';
     const sc = scr.querySelector(':scope > .scroller');
-    if (inner.offsetHeight > vh() / k + 4) sc.classList.remove('noscroll');
+    if (inner.offsetHeight > VHD + 4) sc.classList.remove('noscroll');
   }
   function applyBindings(root, animate) {
     if (!root) return;
@@ -372,7 +388,7 @@
     if (NOANIM) return;
     const type = tr ? tr.type : 'INSTANT';
     const back = !!(tr && tr._back);
-    const W = 402, H = vh() / Z;
+    const W = 402, H = VHD;
     const bothHdr = has(oldEl, 'hdr') && has(newEl, 'hdr');
     const bothCta = has(oldEl, 'cta') && has(newEl, 'cta') && sameHeaderTop(oldEl, newEl);
     if ((type === 'PUSH' || type === 'SLIDE_IN' || type === 'SLIDE_OUT') && (bothHdr || bothCta))
@@ -501,7 +517,7 @@
     const el = reuse || build(id);
     applyBindings(el, !!reuse);
     if (!reuse) app.appendChild(el);
-    setBg(S[id].bg);
+    unboot();
     // 같은 화면의 펼침·접힘(스마트 애니메이트)은 보던 스크롤 자리를 그대로(맨 위로 튀면 펼친 내용이 안 보여 '안 된다'고 느낌)
     if (old && !reuse && tr && /SMART_ANIMATE|SCROLL_ANIMATE/.test(tr.type || '')) {
       const os_ = old.querySelector(':scope > .scroller'), ns_ = el.querySelector(':scope > .scroller');
@@ -607,7 +623,7 @@
   function pressPlan(el) {
     let n = el;
     while (n && n !== app) { if (INPUT_RE.test((n.dataset && n.dataset.n) || '')) return null; n = n.parentElement; }
-    const sa = vw() * vh();
+    const k0 = zr(), sa = 402 * k0 * VHD * k0;   // 화면 넓이(getBoundingClientRect 단위)
     const r = el.getBoundingClientRect(), area = r.width * r.height;
     if (area > sa * .5) return null;                         // 화면 대부분을 덮는 딤·배경 누르기
     let t = hasSurface(el) ? el : null;
@@ -622,7 +638,7 @@
     if (!t) return { t: [el], kf: [{ opacity: 1 }, { opacity: .55 }], dur: 120 };
     const q = t.getBoundingClientRect();
     const big = q.width * q.height > sa * .1 || q.height > 120 * zr();
-    const wide = q.width > vw() * .6;                       // 폭이 넓으면 같은 비율도 크게 보여서 덜 줄임
+    const wide = q.width > 402 * k0 * .6;                       // 폭이 넓으면 같은 비율도 크게 보여서 덜 줄임
     // 선택 모양이 기본 카드 위에 겹쳐 있는 경우(예: 구독 플랜) 겹친 두 장을 함께 줄여야 글자가 두 겹으로 보이지 않음
     const ts = [t];
     const near = (a, b) => Math.abs(a.left - b.left) < 3 && Math.abs(a.top - b.top) < 3 && Math.abs(a.width - b.width) < 3 && Math.abs(a.height - b.height) < 3;
@@ -669,13 +685,13 @@
       const acts = (it.web_left || it.web_right) ? (dx < 0 ? it.web_left : it.web_right) : it.actions;
       if (acts && acts.length) run(acts, down.drag.el);
     }
-    if (down.sheet && !down.fired && dy > 0 && Math.abs(dy) > Math.abs(dx)) down.sheet.style.transform = `translateY(${dy / zr()}px)`;
+    if (down.sheet && !down.fired && dy > 0 && Math.abs(dy) > Math.abs(dx)) down.sheet.style.transform = `translateY(${dy / Z}px)`;
   }, { passive: true });
   app.addEventListener('pointerup', (ev) => {
     if (!down) return;
     const d = down; down = null;
     if (d.sheet) {
-      const dy = (ev.clientY - d.y) / zr();
+      const dy = (ev.clientY - d.y) / Z;
       if (dy > 70) { closeSheet(); return; }
       if (d.sheet.style.transform) { const t = d.sheet.style.transform; d.sheet.style.transform = ''; d.sheet.animate([{ transform: t }, { transform: 'translateY(0)' }], { duration: 260, easing: EASE_SOFT }); }
       if (Math.abs(dy) > 10) return;
@@ -747,7 +763,7 @@
     el.innerHTML = `<video class="sp-wave" muted playsinline webkit-playsinline preload="auto" poster="assets/splash/wave_poster.jpg" src="assets/splash/wave.mp4"></video><div class="sp-logo">${window.SPLASH.svg}</div>`;
     const video = el.querySelector('video'); video.muted = true;
     app.appendChild(el);
-    setBg('#FF6B12');
+    unboot();
     const sp = splashSetup(el.querySelector('svg'));
     splashFrame(sp, splashParams(0));
     const old = cur;
@@ -795,7 +811,9 @@
     box.innerHTML = ORDER.map(id => `<a href="?dev=1&s=${encodeURIComponent(id)}">${S[id].name}</a>`).join('');
     document.body.appendChild(box);
   }
-  window.__proto = { show, vars, run, S, IX, playSplash, splashParams, TL };
+  window.__proto = { show, vars, run, S, IX, playSplash, splashParams, TL,
+    // 개발·점검용: 처음 상태로 되돌리기, 화면 넘김 중인지, 배율
+    reset() { clearTimers(); resetVars(); hist.length = 0; closeOverlay(true); }, busy: () => busy, geo: () => ({ Z, CROP, VHD, zr: zr() }) };
   if (qs.get('clicks')) {
     const list = qs.get('clicks').split(',');
     let i = 0;
@@ -817,7 +835,7 @@
     if (freeze != null) {
       const el = document.createElement('div'); el.className = 'screen splash';
       el.innerHTML = `<div class="sp-logo">${window.SPLASH.svg}</div>`;
-      app.appendChild(el); setBg('#FF6B12');
+      app.appendChild(el); unboot();
       splashFrame(splashSetup(el.querySelector('svg')), splashParams(+freeze));
       return;
     }
@@ -826,6 +844,13 @@
   if (document.fonts) document.fonts.ready.then(start); else start();
   // 인터넷 없이도 열리게: 공개 주소(https)에서만 sw.js가 한 번 받은 파일을 모두 저장(맥 확인 서버·Claude 페이지에서는 안 씀)
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude/.test(location.hostname)) {
+    // 새 판을 올린 뒤 처음 열면 저장해 둔 옛 판이 먼저 뜸 → 새 판 저장이 끝났을 때 아직 스플래시·첫 화면이면 한 번만 새로 열어 바로 새 판으로
+    const had = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!had || reloaded || DEV) return;
+      if (curId === 'splash' || curId === FIRST) { reloaded = true; location.reload(); }
+    });
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 })();

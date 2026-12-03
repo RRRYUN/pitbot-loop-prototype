@@ -8,19 +8,32 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LOOP">
 <meta name="format-detection" content="telephone=no">
-<meta name="theme-color" content="#FF6B12">
+<meta name="theme-color" content="#F7F7FB">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <!-- 홈 화면 앱이 열릴 때 iOS가 먼저 보여 주는 그림 = 스플래시 물결 첫 장면(14·15 Pro / 16·17 Pro) -->
 <link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/splash/launch_1179x2556.jpg">
 <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/splash/launch_1206x2622.jpg">
 <title>LOOP</title>
-<link rel="stylesheet" href="style.css?v=1203162249">
+<link rel="stylesheet" href="style.css?v=1203192234">
 </head>
 <body>
 <div id="app"></div>
-<script src="data/screens.js?v=1203162249"></script>
-<script src="data/splash.js?v=1203162249"></script>
-<script src="app.js?v=1203162249"></script>
+<div id="boot"></div>
+<script>
+/* 불러오기가 너무 오래 걸리거나 오류가 나면 물결 화면 위에 '다시 불러오기'를 띄움(빈 화면으로 멈춰 보이지 않게) */
+(function () {
+  function msg(t) {
+    var b = document.getElementById('boot'); if (!b || !b.isConnected || b.firstChild) return;
+    b.innerHTML = '<div style="position:absolute;left:0;right:0;bottom:14%;text-align:center;font:500 15px/1.6 -apple-system,sans-serif;color:#fff">' + t +
+      '<br><span onclick="location.reload()" style="display:inline-block;margin-top:10px;padding:8px 18px;border-radius:20px;background:rgba(255,255,255,.22)">다시 불러오기</span></div>';
+  }
+  setTimeout(function () { msg('불러오는 데 오래 걸리고 있어요'); }, 15000);
+  window.addEventListener('error', function () { msg('화면을 여는 중에 문제가 생겼어요'); });
+})();
+</script>
+<script src="data/screens.js?v=1203192234"></script>
+<script src="data/splash.js?v=1203192234"></script>
+<script src="app.js?v=1203192234"></script>
 </body>
 </html>
