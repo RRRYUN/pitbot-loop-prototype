@@ -290,6 +290,8 @@
   }
 
   // ---------- 화면 만들기 ----------
+  // 지도 화면(R-지도 2)은 map.js가 실제 지도·시트를 얹음
+  const MAPAPI = { Z: () => Z, VHD: () => VHD, toast: t => toast(t), S };
   function build(id) {
     const s = S[id];
     const el = document.createElement('div');
@@ -306,6 +308,7 @@
       // 뒤로·닫기 같은 작은 아이콘(20~28px)은 손가락으로 누르기 어려움 → 보이지 않는 누름 영역을 44px 정도로 넓힘
       if (/Chevron Left|Arrow Left|Close|X ?Mark|Xmark|Icon\/Normal\/X\b|뒤로|닫기/i.test(n.dataset.n || '') && (parseFloat(n.style.width) || 99) <= 32) n.classList.add('hit-sm');
     });
+    if (window.LIVEMAP && window.LIVEMAP.sid === id) { try { window.LIVEMAP.mount(el, MAPAPI); } catch (err) { console.warn('지도', err); } }
     return el;
   }
 
@@ -548,6 +551,7 @@
     }
     busy = true;
     clearTimers();
+    closeMenu(true);
     const old = cur;
     const reuse = old && old.under && old.under.dataset.sid === id ? old.under : null;
     const el = reuse || build(id);
@@ -604,6 +608,7 @@
         continue;
       }
       if (a.type === 'WEB_TOAST') { toast(a.text); continue; }
+      if (a.type === 'WEB_MENU') { openMenu(a, el); return true; }
       if (a.type === 'WEB_WAIT') { applyBindings(cur, true); await new Promise(r => setTimeout(r, a.ms || 250)); continue; }
       if (a.type === 'BACK' || a.type === 'CLOSE') { applyBindings(cur, true); await back(); return true; }
       if (a.type === 'NODE') {
@@ -622,6 +627,40 @@
     }
     applyBindings(cur, true);
     return false;
+  }
+
+  // ---------- 드롭다운(루틴 마켓 '둘러보기 ▾' ↔ '등록하기'): 앱의 배송 요청사항 목록과 같은 모양 ----------
+  // 흰 바탕·#E8EBED 테두리·모서리 12·위아래 8, 항목 높이 51·글자 16. 지금 보는 쪽은 머리 글자처럼 주황·굵게
+  let menuEl = null;
+  function closeMenu(now) {
+    const m = menuEl; if (!m) return false;
+    menuEl = null;
+    if (m._chev) m._chev.style.rotate = '0deg';
+    if (now || NOANIM) m.remove();
+    else m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' }).onfinish = () => m.remove();
+    return true;
+  }
+  function openMenu(a, anchor) {
+    if (closeMenu()) return;
+    if (!anchor || !anchor.closest) return;
+    const host = anchor.closest('.scr-in, .fixed') || cur;
+    const k = zr(), ar = anchor.getBoundingClientRect(), hr = host.getBoundingClientRect();
+    const m = document.createElement('div'); m.className = 'dd-menu';
+    m.style.left = ((ar.left - hr.left) / k - 16) + 'px';
+    m.style.top = ((ar.bottom - hr.top) / k + 8) + 'px';
+    (a.items || []).forEach(it => {
+      const b = document.createElement('div'); b.className = 'dd-item' + (it.current ? ' on' : ''); b.textContent = it.text;
+      b.addEventListener('click', () => {
+        closeMenu();
+        if (!it.current && it.dest) run([{ type: 'NODE', navigation: 'NAVIGATE', destinationId: it.dest, transition: { type: 'DISSOLVE', ms: 240, web_replace: true } }], anchor);
+      });
+      m.appendChild(b);
+    });
+    host.appendChild(m);
+    const chev = anchor.querySelector('[data-n^="Icon/Normal/Chevron"]');
+    if (chev) { chev.style.transition = 'rotate .22s cubic-bezier(.25,.1,.25,1)'; chev.style.rotate = '180deg'; m._chev = chev; }
+    menuEl = m;
+    if (!NOANIM) m.animate([{ opacity: 0, translate: '0 -4px' }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: EASE_SOFT });
   }
 
   // ---------- 짧은 안내(전시에서 열리지 않는 카드 등) ----------
@@ -702,6 +741,7 @@
   let down = null;
   app.addEventListener('pointerdown', (ev) => {
     idle();
+    if (menuEl && !menuEl.contains(ev.target)) { closeMenu(); down = null; return; }   // 드롭다운 밖을 누르면 닫기만
     let click = findIx(ev.target, ['ON_CLICK', 'ON_PRESS']);
     if (click && click.el.closest('.is-off')) click = null;      // 꺼진 버튼은 반응 없음
     const drag = findIx(ev.target, ['ON_DRAG', 'DRAG']);
