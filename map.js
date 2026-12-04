@@ -639,5 +639,8 @@
     window.__map = { st, zoomAt: (z, x, y) => { zoomAt(z, x == null ? W / 2 : x, y == null ? H / 2 : y); kick(); }, flyTo, select, deselect, sheetTo, setScroll, SNAP, labels, pins, GY, render: () => { dirty = true; kick(); } };
   }
 
-  window.LIVEMAP = { sid: SID, mount };
+  // 처음으로 돌아갈 때(오래 안 만짐) 지도도 처음 모습으로: 내 위치 중심·확대 15.9·필터 전체·시트 중간
+  const ST0 = Object.assign({}, st);
+  function reset() { Object.assign(st, ST0); }
+  window.LIVEMAP = { sid: SID, mount, reset };
 })();

@@ -11,8 +11,10 @@
   const qs = new URLSearchParams(location.search);
   const DEV = !!qs.get('dev');
   const NOANIM = !!qs.get('noanim');
-  const IDLE_MS = 20000;
-  const IDLE_ON = false;   // 12-03 사용자 요청으로 꺼 둠: 20초 안 만지면 스플래시로 돌아가기. 다시 켜려면 true
+  // 전시: 20초 동안 아무도 안 만지고 화면도 스스로 넘어가지 않으면 처음(스플래시 → 01-01)으로. 20초 = Figma 후기 등록 끝 화면의 '20초 뒤 스플래시' 값
+  // (12-03 잠시 꺼 뒀다가 12-04 사용자 요청으로 다시 켬. 끄려면 false) 개발용 ?idle=<초>로 시간만 바꿔 시험
+  const IDLE_MS = (+qs.get('idle') || 20) * 1000;
+  const IDLE_ON = true;
   const EASE_IOS = 'cubic-bezier(.32,.72,0,1)';      // 화면 넘김(아이폰 기본 감속)
   const EASE_SOFT = 'cubic-bezier(.25,.1,.25,1)';    // 잔잔한 등장·펼침
   const EASE_INOUT = 'cubic-bezier(.45,0,.25,1)';
@@ -582,6 +584,7 @@
       else if (curId && curId !== 'splash' && !isAux(curId)) hist.push({ id: curId, tr });
     }
     cur = el; curId = id; busy = false;
+    idle();                                        // 화면이 스스로 넘어가는 흐름(카운트다운·분석 중 등) 도중엔 끊지 않음
     if (DEV) { const q = new URLSearchParams(location.search); q.set('s', id); q.delete('clicks'); history.replaceState(null, '', location.pathname + '?' + q.toString()); }
     (IX[id] || []).forEach(it => {
       if (!it.trigger || it.trigger.type !== 'AFTER_TIMEOUT') return;
@@ -834,6 +837,8 @@
   }
   async function playSplash() {
     clearTimers(); resetVars(); hist.length = 0;
+    closeMenu(true); clearTimeout(toastT);
+    if (window.LIVEMAP && window.LIVEMAP.reset) window.LIVEMAP.reset();
     const el = document.createElement('div');
     el.className = 'screen splash';
     el.innerHTML = `<video class="sp-wave" muted playsinline webkit-playsinline preload="auto" poster="assets/splash/wave_poster.jpg" src="assets/splash/wave.mp4"></video><div class="sp-logo">${window.SPLASH.svg}</div>`;
@@ -872,12 +877,20 @@
   }
 
   // ---------- 20초 안 만지면 처음(스플래시)으로 ----------
-  let idleT = null;
+  // 손가락을 대고 있는 동안(지도 끌기·목록 스크롤)·휠·키보드도 '만지는 중'으로 셈
+  let idleT = null, touching = 0;
   function idle() {
     clearTimeout(idleT);
     if (DEV || !IDLE_ON) return;
-    idleT = setTimeout(() => { if (curId !== 'splash' && curId !== FIRST) playSplash(); }, IDLE_MS);
+    idleT = setTimeout(() => {
+      if (touching > 0 || busy) return idle();
+      if (curId !== 'splash' && curId !== FIRST) playSplash();
+    }, IDLE_MS);
   }
+  window.addEventListener('pointerdown', () => { touching++; idle(); }, { capture: true, passive: true });
+  ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, () => { touching = Math.max(0, touching - 1); idle(); }, { capture: true, passive: true }));
+  ['pointermove', 'wheel', 'keydown'].forEach(t => window.addEventListener(t, () => { if (t !== 'pointermove' || touching > 0) idle(); }, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') touching = 0; });
   idle();
 
   // ---------- 숨은 진단 창: 세 손가락으로 화면을 짚으면 열고 닫음(실제 아이폰에서 높이 값 확인용, 전시 관람객은 쓸 일 없음) ----------
