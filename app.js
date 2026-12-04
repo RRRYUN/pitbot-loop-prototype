@@ -121,7 +121,7 @@
 
   // ---------- 변수 ----------
   const vars = {};
-  function resetVars() { for (const [id, v] of Object.entries(window.VARS || {})) vars[id] = v.default; }
+  function resetVars() { for (const [id, v] of Object.entries(window.VARS || {})) vars[id] = v.default; if (window.EXTRAS) window.EXTRAS.reset(); }
   resetVars();
   function evalData(d) {
     if (d == null) return undefined;
@@ -188,7 +188,7 @@
     for (const c of inner.querySelectorAll('div')) { const r = c.getBoundingClientRect(); if (r.height && r.width) max = Math.max(max, (r.bottom - top) / k); }
     inner.style.height = Math.max(h0, h0 + max - (+inner.dataset.cb)) + 'px';
     const sc = scr.querySelector(':scope > .scroller');
-    if (inner.offsetHeight > VHD + 4) sc.classList.remove('noscroll');
+    if (inner.offsetHeight > VHD + 4 && !sc.dataset.lock) sc.classList.remove('noscroll');
   }
   function applyBindings(root, animate) {
     if (!root) return;
@@ -242,7 +242,7 @@
       el.classList.toggle(c[1], on);
     });
     // 상태에 따라 바뀌는 글자(예: '중급 → 고급', '결과 21개 보기')
-    const TX = (window.WEBX && window.WEBX.TEXT) || {}, CNT = (window.WEBX && window.WEBX.COUNT) || {};
+    const TX = (window.WEBX && window.WEBX.TEXT) || {}, CNT = (window.WEBX && window.WEBX.COUNT) || {}, NUMX = (window.WEBX && window.WEBX.NUM) || {};
     root.querySelectorAll('[data-id]').forEach(el => {
       const id = el.dataset.id;
       let t = null;
@@ -252,8 +252,10 @@
       if (CNT[id]) {
         const c = CNT[id]; let f = 1;
         for (const cat of c.cats) { let sh = 0, any = false; for (const [v, val, w] of cat) if (String(vars[v]) === String(val)) { any = true; sh += w; } if (any) f *= Math.min(1, sh); }
-        t = c.fmt.replace('{n}', Math.max(1, Math.round(c.total * f)));
+        for (const [a, b, mn, mx] of c.ranges || []) f *= Math.max(0, (+vars[b] || 0) - (+vars[a] || 0)) / ((mx - mn) || 1);   // 12-05 키·몸무게 범위 비율
+        t = c.fmt.replace('{n}', Math.max(1, Math.round(c.total * f)).toLocaleString('en-US'));
       }
+      if (NUMX[id]) t = numText(NUMX[id]);
       if (t == null || el.textContent === t) return;
       const span = el.querySelector('span') || el;
       if (live) span.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
@@ -268,6 +270,15 @@
       el.parentNode.insertBefore(c, el.nextSibling);
       c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).onfinish = () => c.remove();
     });
+    if (window.EXTRAS) window.EXTRAS.sync(root, live);
+  }
+  // 12-05 숫자 변수로 만드는 글자(체중 60.9 → 기록한 값, 루틴 길이 12주 → +/−)
+  function numText(c) {
+    const f = v => { const x = (+v || 0) + (c.add || 0); return Math.round(x * Math.pow(10, c.dig || 0)) / Math.pow(10, c.dig || 0); };
+    const a = f(vars[c.var]);
+    if (c.zero && a <= 0) return c.zero;
+    const s = x => x.toFixed(c.dig || 0);
+    return c.fmt.replace('{v}', s(a)).replace('{a}', s(a)).replace('{b}', c.var2 ? s(f(vars[c.var2])) : '');
   }
 
   // ---------- 카드 캐러셀: 넘긴 위치에 맞춰 아래 점이 바뀜 ----------
@@ -292,6 +303,8 @@
   // ---------- 화면 만들기 ----------
   // 지도 화면(R-지도 2)은 map.js가 실제 지도·시트를 얹음
   const MAPAPI = { Z: () => Z, VHD: () => VHD, toast: t => toast(t), S };
+  // 12-05 팀 피드백 동작(extras.js)이 쓰는 도구
+  if (window.EXTRAS) window.EXTRAS.init({ vars, zr, Z: () => Z, VHD: () => VHD, apply: (el, a) => applyBindings(el, a), fit: s => fitScroll(s), toast: t => toast(t), cur: () => cur, localBox, EASE_SOFT, EASE_IOS, NOANIM });
   function build(id) {
     const s = S[id];
     const el = document.createElement('div');
@@ -300,7 +313,9 @@
     el.style.background = s.bg;
     el.innerHTML = '<div class="scroller">' + s.html + '</div><div class="fixed">' + s.fixed + '</div>';
     if (s.h <= 880 || el.querySelector('.sheet-wrap')) el.querySelector('.scroller').classList.add('noscroll');
+    if (((window.WEBX && window.WEBX.NOSCROLL) || []).includes(id)) { const sc = el.querySelector('.scroller'); sc.classList.add('noscroll'); sc.dataset.lock = '1'; }   // 12-05 등록 완료 화면은 스크롤 없음
     initCarousels(el);
+    if (window.EXTRAS) { try { window.EXTRAS.build(el, id); } catch (err) { console.warn('extras', err); } }
     el.querySelectorAll('[data-id]').forEach(n => {
       const ix = IX[n.dataset.id];
       if (!(ix && ix.some(i => i.trigger && (i.trigger.type === 'ON_CLICK' || i.trigger.type === 'ON_PRESS')))) return;
@@ -460,11 +475,27 @@
         await Promise.all([anim(oldEl, [{ translate: '0 0' }, { translate: away(1) }], 420, EASE_IOS), anim(newEl, [{ translate: into(.25) }, { translate: '0 0' }], 420, EASE_IOS)]); break;
       case 'SMART_ANIMATE':
       case 'SCROLL_ANIMATE':
-        await smart(oldEl, newEl, 420, EASE_IOS); break;   // Figma마다 다르던 길이·튕김(0.3~0.8초, spring)을 하나로 통일
+        await smart(oldEl, newEl, 420, EASE_IOS); break;
+      case 'WEB_NUM':
+        await numSwap(oldEl, newEl); break;   // Figma마다 다르던 길이·튕김(0.3~0.8초, spring)을 하나로 통일
       default: break;
     }
   }
 
+  // 12-05 카운트다운(5→1): 화면은 그대로 두고 바뀐 부분(숫자·링)만 서서히 바뀜 — 화면 전체 디졸브는 깜빡여 보였음
+  async function numSwap(oldEl, newEl) {
+    const leaf = root => [...root.querySelectorAll('[data-n]')].filter(n => !n.querySelector('[data-n]') && n.getClientRects().length);
+    const om = new Map(); leaf(oldEl).forEach(n => { const k = namePath(n, oldEl); if (!om.has(k)) om.set(k, n); });
+    const strip = h => h.replace(/ data-id="[^"]*"/g, '');
+    const jobs = [];
+    leaf(newEl).forEach(n => {
+      const o = om.get(namePath(n, newEl));
+      if (o && strip(o.outerHTML) === strip(n.outerHTML)) return;
+      jobs.push(anim(n, [{ opacity: 0 }, { opacity: 1 }], 320, EASE_SOFT));
+      if (o) { const b = localBox(n); if (b) { const g = o.cloneNode(true); g.removeAttribute('data-id'); Object.assign(g.style, { position: 'absolute', left: b.x + 'px', top: b.y + 'px', margin: 0, pointerEvents: 'none' }); n.parentNode.insertBefore(g, n); jobs.push(anim(g, [{ opacity: 1 }, { opacity: 0 }], 260, 'ease-out').then(() => g.remove())); } }
+    });
+    await Promise.all(jobs);
+  }
   const isAux = id => !!(S[id] && /\((등장 애니메이션|시트 등장|시트 닫힘)\)\s*$/.test(S[id].name));
   let timers = [];
   function clearTimers() { timers.forEach(clearTimeout); timers = []; }
@@ -618,6 +649,7 @@
         continue;
       }
       if (a.type === 'WEB_TOAST') { toast(a.text); continue; }
+      if (a.type === 'WEB_FN') { if (window.EXTRAS) window.EXTRAS.fn(a.fn, el, a); continue; }   // 12-05 화면 동작(extras.js)
       if (a.type === 'WEB_MENU') { openMenu(a, el); return true; }
       if (a.type === 'WEB_WAIT') { applyBindings(cur, true); await new Promise(r => setTimeout(r, a.ms || 250)); continue; }
       if (a.type === 'BACK' || a.type === 'CLOSE') { applyBindings(cur, true); await back(); return true; }
@@ -708,6 +740,10 @@
   function pressPlan(el) {
     let n = el;
     while (n && n !== app) { if (INPUT_RE.test((n.dataset && n.dataset.n) || '')) return null; n = n.parentElement; }
+    // 12-05 팀 피드백: 고르는 칩(선택 모양이 바뀌는 것)은 누를 때 작아지지 않게 — 작아졌다가 새 모양이 원래 크기로 나타나 '칩 크기가 바뀐다'로 보였음.
+    // 크기는 그대로 두고 색(선택 모양)만 서서히 바뀜
+    const SELX = (window.WEBX && window.WEBX.SELECT) || {};
+    if (el.dataset.var || SELX[el.dataset.id] || /Chip/i.test(el.dataset.n || '')) return null;
     const k0 = zr(), sa = 402 * k0 * VHD * k0;   // 화면 넓이(getBoundingClientRect 단위)
     const r = el.getBoundingClientRect(), area = r.width * r.height;
     if (area > sa * .5) return null;                         // 화면 대부분을 덮는 딤·배경 누르기

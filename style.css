@@ -23,6 +23,8 @@ body { position: fixed; inset: 0; }
 .screen { position: absolute; left: 0; top: 0; width: 402px; height: var(--vh); overflow: hidden; }
 .scroller { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .scroller.noscroll { overflow: hidden; }
+/* 12-05 가로로 넘치는 카드 줄 때문에 화면 전체가 옆으로 밀리지 않게(마우스로 끌다 밖으로 나갈 때 등) */
+.scroller > .scr-in { overflow-x: clip; }
 .fixed { position: absolute; inset: 0; pointer-events: none; }
 .fixed > * { pointer-events: auto; }
 [hidden] { display: none !important; }
@@ -30,7 +32,7 @@ body { position: fixed; inset: 0; }
 ::-webkit-scrollbar { display: none; width: 0; height: 0; }
 img, svg { -webkit-user-drag: none; }
 .hit { cursor: pointer; }
-.toast { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); width: max-content; max-width: 340px; z-index: 50;
+.toast { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); width: max-content; max-width: 366px; z-index: 50; word-break: keep-all; text-wrap: balance;
   background: rgba(17,17,17,.88); color: #fff; font: 500 14px/20px 'Pretendard', -apple-system, sans-serif; padding: 12px 18px; border-radius: 14px;
   text-align: center; pointer-events: none; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 /* 조건이 안 맞은 버튼: Figma 'Disabled' 버튼과 같은 색 */
@@ -96,3 +98,36 @@ html.framed #app { border-radius: 56px; box-shadow: 0 0 0 1px var(--ring); }
 .dd-item { height: 51px; padding: 14px 16px; font: 500 16px/23px 'Pretendard', -apple-system, sans-serif; color: #111; cursor: pointer; transition: background-color .15s ease-out; }
 .dd-item.on { color: #FF6B12; font-weight: 700; }
 .dd-item:active { background: #F7F7FB; }
+
+/* ---------- 12-05 팀 피드백(노란 상자) ---------- */
+/* 고른 모양: 크기는 그대로, 색만(칩·탭·카드) */
+.sel-fill { background: #111111 !important; outline-color: #111111 !important; }
+.sel-fill div { color: #FFFFFF !important; }
+.sel-seg { background: #222226 !important; }
+.sel-seg div { color: #FFFFFF !important; }
+.sel-mode { background: #FFFFFF !important; }
+.sel-mode div { color: #111111 !important; }
+.sel-vcard { outline: 1px solid #FF6B12 !important; outline-offset: -1px !important; }
+.web-hide { visibility: hidden !important; }
+/* 03-02 지금 보는 구역의 칩 + 머리 아래 붙는 칩 줄 */
+.spy-on { background: #111111 !important; outline-color: #111111 !important; }
+.spy-on div { color: #FFFFFF !important; }
+[data-id] > .spy-band { position: absolute; left: -20px; right: -20px; top: -8px; bottom: -12px; z-index: -1; opacity: 0; transition: opacity .18s ease-out; pointer-events: none; }
+.spy-pin > .spy-band { opacity: 1; }
+/* 아코디언 화살표(별점 및 후기-7) */
+[data-n^="Icon/Normal/Chevron"] > * { transition: rotate .28s cubic-bezier(.25,.1,.25,1); }
+.acc-open [data-n^="Icon/Normal/Chevron"] > * { rotate: 180deg; }
+/* '내 신체 데이터 기준' 펼친 내용 */
+.wacc { position: relative; width: 100%; }
+.wacc-in { margin-top: 14px; padding-top: 14px; border-top: 1px solid #ECEEF1; display: flex; flex-direction: column; gap: 10px; font-family: Pretendard, sans-serif; }
+.wacc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; line-height: 18px; letter-spacing: -0.2px; }
+.wacc-row span { color: #767676; flex-shrink: 0; }
+.wacc-row b { color: #111111; font-weight: 600; text-align: right; }
+.wacc-note { margin: 2px 0 0; font-size: 12px; line-height: 17px; color: #A6A6A6; letter-spacing: -0.2px; }
+/* 체중 눈금 */
+.ruler-strip { position: absolute; left: 0; top: 0; width: 0; height: 100%; will-change: translate; }
+/* 06-07 순서 조정 */
+.ro-on [data-handle] { cursor: grab; }
+.ro-drag { box-shadow: 0 8px 24px rgba(17,17,17,.08); border-radius: 20px; }
+/* 범위 막대: 손가락으로 잡기 쉽게 누름 영역만 넓힘 */
+.rng::after { content: ''; position: absolute; left: -8px; right: -8px; top: -14px; bottom: -14px; }

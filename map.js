@@ -347,7 +347,8 @@
     map.addEventListener('pointercancel', e => { ptr.delete(e.pointerId); if (!ptr.size) { g = null; clamp(); dirty = true; kick(); } });
     function tap(gg, e) {
       const pinEl = gg.target && gg.target.closest && gg.target.closest('.lm-pin');
-      if (pinEl) { clearTimeout(tapT); lastTap = null; select(+pinEl.dataset.gym, false); return; }
+      // 12-05 팀 피드백: 고른 핀을 다시 누르면 선택이 풀리고 목록으로(빈 곳 탭·손잡이 아래로 밀기와 같음)
+      if (pinEl) { clearTimeout(tapT); lastTap = null; if (st.sel === +pinEl.dataset.gym) deselect(); else select(+pinEl.dataset.gym, false); return; }
       const now = performance.now(), p = gg.p0;
       if (lastTap && now - lastTap.t < 320 && Math.hypot(p[0] - lastTap.p[0], p[1] - lastTap.p[1]) < 30) {   // 두 번 탭: 그 자리를 한 단계 확대
         clearTimeout(tapT); lastTap = null;
@@ -563,7 +564,7 @@
       let v = 0;                                        // 아래로 + (디자인 px/ms)
       if (s.v.length >= 2) { const a = s.v[0], b = s.v[s.v.length - 1]; if (performance.now() - b[0] < 80) v = (b[1] - a[1]) / Math.max(16, b[0] - a[0]); }
       if (mode === 'detail') {
-        if (st.sheetY > SNAP.detail + 90 || v > .6) deselect(); else sheetTo(SNAP.detail, 320);
+        if (st.sheetY > SNAP.detail + 60 || v > .45) deselect(); else sheetTo(SNAP.detail, 320);   // 12-05 조금만 내려도 목록으로
         return;
       }
       const m = maxScroll();
