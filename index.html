@@ -5,17 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LOOP">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#F7F7FB">
+<!-- 상태 바: black-translucent(화면이 상태 바 뒤까지)는 쓰지 않음 — iOS 26.1~27 홈 화면 앱에서 위에 띠가 남고 화면이 밀리거나(WebKit 301994)
+     아래에 빈 띠가 생김(301108). 불투명 상태 바는 페이지 색을 따라가므로 app.js가 화면마다 맨 위 색(data/topc.js)으로 맞춤.
+     바꾼 뒤엔 홈 화면 아이콘을 지우고 다시 추가해야 적용됨(iOS가 추가할 때 한 번 읽음) -->
+<script>
+if (navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) {
+  /* 불러오는 동안: 물결 그림(#boot) 맨 위 색으로 — 상태 바가 다른 색 띠로 보이지 않게 */
+  document.documentElement.style.backgroundColor = '#E0530E';
+  document.querySelector('meta[name="theme-color"]').content = '#E0530E';
+}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <!-- 홈 화면 앱이 열릴 때 iOS가 먼저 보여 주는 그림 = 스플래시 물결 첫 장면(14·15 Pro / 16·17 Pro) -->
 <link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/splash/launch_1179x2556.jpg">
 <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/splash/launch_1206x2622.jpg">
 <title>LOOP</title>
-<link rel="stylesheet" href="style.css?v=1204134828">
+<link rel="stylesheet" href="style.css?v=1204135939">
 </head>
 <body>
 <div id="app"></div>
@@ -32,10 +41,11 @@
   window.addEventListener('error', function () { msg('화면을 여는 중에 문제가 생겼어요'); });
 })();
 </script>
-<script src="data/screens.js?v=1204134828"></script>
-<script src="data/splash.js?v=1204134828"></script>
-<script src="data/map.js?v=1204134828"></script>
-<script src="map.js?v=1204134828"></script>
-<script src="app.js?v=1204134828"></script>
+<script src="data/screens.js?v=1204135939"></script>
+<script src="data/splash.js?v=1204135939"></script>
+<script src="data/map.js?v=1204135939"></script>
+<script src="data/topc.js?v=1204135939"></script>
+<script src="map.js?v=1204135939"></script>
+<script src="app.js?v=1204135939"></script>
 </body>
 </html>

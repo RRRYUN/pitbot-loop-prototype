@@ -75,41 +75,39 @@
     document.documentElement.style.setProperty('--vh', VHD + 'px');
     document.documentElement.style.setProperty('--crop', CROP + 'px');
   }
-  // ---------- iOS 홈 화면 앱: 화면 아래 빈 띠 없애기(WebKit 301108) ----------
-  // 상태 바 뒤까지 그리는 홈 화면 앱인데(안전 영역 위 > 0) 그려지는 높이가 기기 높이보다 짧으면 이 버그.
-  // 1단계 style.css: 문서를 화면 높이만큼 길게 → 2단계: 기기 높이 px로 직접 + 문서 스크롤 허용 → 3단계: 스크롤 살짝 건드려 다시 재게
-  // → 2.6초까지 안 되면 원래대로(짧은 높이에 맞춰 버튼이 가려지지 않게, 문서 스크롤 막기)
+  // ---------- iOS 홈 화면 앱: 상태 바 불투명 ----------
+  // index.html에 black-translucent를 쓰지 않음 → 웹 화면은 상태 바 아래에서 시작(안전 영역 위 = 0 → 디자인 상태 바 칸 54를 잘라 냄, fit()).
+  // 상태 바는 페이지 색을 따라가므로 화면이 바뀔 때마다 그 화면 맨 위 색(data/topc.js)으로 맞춰 '위에 다른 색 박스'가 안 보이게(setBar).
+  // (12-04 오전의 '문서를 기기 높이만큼 길게' 우회는 위에 띠가 남고 버튼이 밀리는 원인이 될 수 있어 뺌)
   const root = document.documentElement;
   const STANDALONE = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || !!qs.get('sa');
   if (STANDALONE) root.classList.add('sa');
-  let TALL = 'off';                     // off(해당 없음) · try(짧음, 고치는 중) · ok(화면 전체) · fail(안 됨 → 원래대로)
-  const tallLog = [];
-  const devH = () => (window.innerWidth < window.innerHeight ? screen.height : screen.width);   // 세로로 든 기기 높이
-  function tallState() {
-    if (!STANDALONE || FW || FR || TALL === 'fail') return TALL;
-    const a = area();
-    const s = a.top <= 0 ? 'off' : a.H >= devH() - 2 ? 'ok' : 'try';   // 위 안전 영역 0 = 상태 바 불투명·시스템 띠 → 원래 상태 바 아래에서 시작
-    if (s !== TALL) { TALL = s; tallLog.push(s + '@' + Math.round(performance.now()) + ' h' + Math.round(a.H)); }
-    return TALL;
-  }
-  let nudging = false;
-  function tallStep(stage) {
-    fit();
-    if (tallState() !== 'try') return;
-    if (stage === 2) { root.style.minHeight = devH() + 'px'; root.classList.add('sa-open'); tallLog.push('open'); }
-    if (stage === 3) { nudging = true; window.scrollTo(0, 1); requestAnimationFrame(() => { window.scrollTo(0, 0); nudging = false; }); tallLog.push('nudge'); }
-    if (stage === 4) {
-      TALL = 'fail'; tallLog.push('fail');
-      root.style.minHeight = ''; root.classList.remove('sa-open'); root.classList.add('sa-off');
-      window.scrollTo(0, 0); fitKey = ''; fit();
-    }
-  }
-  const refit = () => { fit(); tallState(); };
+  const TALL = 'off', tallLog = [];      // 진단 창 표시용(우회를 뺐으므로 늘 off)
+  const refit = () => { fit(); };
   refit();
   if (STANDALONE) {
-    [[500, 2], [1300, 3], [2600, 4], [4000, 0]].forEach(([t, s]) => setTimeout(() => tallStep(s), t));
-    // 화면 높이가 기기 높이와 같아진 뒤 문서가 1px이라도 남으면 스크롤되지 않게 늘 맨 위로
-    window.addEventListener('scroll', () => { if (!nudging && (window.scrollX || window.scrollY)) window.scrollTo(0, 0); }, { passive: true });
+    // 문서가 1px이라도 남아 스크롤되면 늘 맨 위로
+    window.addEventListener('scroll', () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); }, { passive: true });
+  }
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  let barC = '', barT = null;
+  function setBar(c, delay) {
+    if (!STANDALONE || FR || FW || !c) return;
+    clearTimeout(barT);
+    const go = () => {
+      if (c === barC) return;
+      barC = c;
+      if (themeMeta) themeMeta.content = c;
+      root.style.backgroundColor = c; document.body.style.backgroundColor = c;
+    };
+    if (delay > 0) barT = setTimeout(go, delay); else go();
+  }
+  const TOPC = window.TOPC || {};
+  const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  function overC(base, css) {          // 시트 뒤 어둡게 막(rgba)을 아래 화면 맨 위 색에 덮은 색
+    const m = /rgba?\(([^)]+)\)/.exec(css || ''); if (!m) return base;
+    const v = m[1].split(',').map(parseFloat), al = v.length > 3 ? v[3] : 1, b = hex(base);
+    return '#' + [0, 1, 2].map(i => Math.round(v[i] * al + b[i] * (1 - al)).toString(16).padStart(2, '0')).join('').toUpperCase();
   }
   // 크기는 기기를 돌리거나 창 크기가 바뀔 때만 다시 잼(키보드·확대가 없는 화면이라 visualViewport는 안 봄)
   window.addEventListener('resize', refit);
@@ -566,6 +564,15 @@
       if (os_ && ns_ && os_.scrollTop) { fitScroll(el); ns_.classList.remove('noscroll'); ns_.scrollTop = os_.scrollTop; if (ns_.scrollHeight <= ns_.clientHeight + 1) ns_.classList.add('noscroll'); }
     }
     const newSheet = !!sheetOf(el), oldSheet = !!sheetOf(old);
+    {   // 상태 바 색: 시트면 아래 화면 색 위에 어둡게 막을 덮은 색, 아니면 그 화면 맨 위 색. 넘김이 반쯤 됐을 때 바꿈
+      const under = newSheet ? (oldSheet ? old && old.under : old) : null;
+      const dim = newSheet && sheetOf(el).querySelector('.sheet-dim');
+      const c = under ? overC(TOPC[under.dataset.sid] || '#F7F7FB', dim && dim.style.background) : (TOPC[id] || '#F7F7FB');
+      const ty = tr && tr.type;
+      const half = !old || old === el || NOANIM ? 0 : newSheet !== oldSheet ? 150 : ty === 'DISSOLVE' ? Math.round((tr.ms || 260) / 2)
+        : /SMART|SCROLL/.test(ty || '') ? 210 : ty && ty !== 'INSTANT' ? 130 : 0;
+      setBar(c, half);
+    }
     try {
       if (old && old !== el) {
         if (newSheet && !oldSheet) { await sheetIn(el, old); }                     // 화면 위로 시트가 올라옴(아래 화면은 남김)
@@ -838,6 +845,7 @@
   async function playSplash() {
     clearTimers(); resetVars(); hist.length = 0;
     closeMenu(true); clearTimeout(toastT);
+    setBar('#ED630B', cur ? 180 : 0);               // 스플래시 물결 맨 위 평균 색
     if (window.LIVEMAP && window.LIVEMAP.reset) window.LIVEMAP.reset();
     const el = document.createElement('div');
     el.className = 'screen splash';
