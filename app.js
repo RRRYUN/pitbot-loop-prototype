@@ -12,9 +12,9 @@
   const DEV = !!qs.get('dev');
   const NOANIM = !!qs.get('noanim');
   // 전시: 20초 동안 아무도 안 만지고 화면도 스스로 넘어가지 않으면 처음(스플래시 → 01-01)으로. 20초 = Figma 후기 등록 끝 화면의 '20초 뒤 스플래시' 값
-  // (12-03 잠시 꺼 뒀다가 12-04 사용자 요청으로 다시 켬. 끄려면 false) 개발용 ?idle=<초>로 시간만 바꿔 시험
+  // (12-03 잠시 꺼 뒀다가 12-04 사용자 요청으로 다시 켬 → 12-06 사용자 요청으로 다시 끔. 켜려면 true) 개발용 ?idle=<초>로 시간만 바꿔 시험
   const IDLE_MS = (+qs.get('idle') || 20) * 1000;
-  const IDLE_ON = true;
+  const IDLE_ON = false;
   const EASE_IOS = 'cubic-bezier(.32,.72,0,1)';      // 화면 넘김(아이폰 기본 감속)
   const EASE_SOFT = 'cubic-bezier(.25,.1,.25,1)';    // 잔잔한 등장·펼침
   const EASE_INOUT = 'cubic-bezier(.45,0,.25,1)';
