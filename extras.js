@@ -65,12 +65,30 @@
     row.insertBefore(band, row.firstChild);
     row.style.zIndex = 6;
     let rowY = null, lock = -1, lockT = null;
+    // 12-07 머리(뒤로·하트): 칩 줄이 머리 아래 붙을 즈음부터 밝은 바탕 + 아이콘 검정(내용이 아이콘 뒤로 비치지 않게)
+    const H = cfg.hdr, fixed = el.querySelector(':scope > .fixed');
+    let hdr = null, solid = null;
+    if (H && fixed) {
+      hdr = document.createElement('div');
+      hdr.className = 'spy-hdr'; hdr.style.height = H.h + 'px'; hdr.style.background = band.style.background;
+      const bgEl = q(fixed, H.bg);
+      if (bgEl && bgEl.parentElement === fixed) bgEl.after(hdr); else fixed.insertBefore(hdr, fixed.firstChild);
+      H.icons.forEach(i => { const x = q(fixed, i); if (x) x.classList.add('spy-ico'); });
+    }
     const s = { sc, row, chips, secs, yOf, cfg };
     s.update = () => {
       if (rowY === null) { row.style.translate = ''; rowY = yOf(row); }
       const top = sc.scrollTop, pin = Math.max(0, top + cfg.top - rowY);
       row.style.translate = pin ? `0 ${pin}px` : '';
       row.classList.toggle('spy-pin', pin > 0);
+      if (hdr) {
+        const on = top + cfg.top + 12 >= rowY;
+        if (on !== solid) {
+          solid = on; el.classList.toggle('spy-solid', on);
+          el._bar = on ? '#F7F7FB' : null;               // 상태 바 색도 머리와 같게(app.js가 이 값을 먼저 씀)
+          if (A.cur && A.cur() === el && A.bar) A.bar(on ? '#F7F7FB' : null, el);
+        }
+      }
       const edge = top + cfg.top + row.offsetHeight + 24;
       let act = 0;
       secs.forEach((x, i) => { if (yOf(x) <= edge) act = i; });

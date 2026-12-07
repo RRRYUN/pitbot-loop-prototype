@@ -131,3 +131,10 @@ html.framed #app { border-radius: 56px; box-shadow: 0 0 0 1px var(--ring); }
 .ro-drag { box-shadow: 0 8px 24px rgba(17,17,17,.08); border-radius: 20px; }
 /* 범위 막대: 손가락으로 잡기 쉽게 누름 영역만 넓힘 */
 .rng::after { content: ''; position: absolute; left: -8px; right: -8px; top: -14px; bottom: -14px; }
+
+/* 12-07 03-02 루틴 상세 머리: 칩 줄이 붙으면 밝은 바탕 + 뒤로·하트 아이콘 검정 */
+.spy-hdr { position: absolute; left: 0; right: 0; top: 0; opacity: 0; transition: opacity .18s ease-out; pointer-events: none; }
+.spy-solid .spy-hdr { opacity: 1; }
+.spy-ico path { transition: fill .18s ease-out, stroke .18s ease-out; }
+.spy-solid .spy-ico path[fill="#FFFFFF"], .spy-solid .spy-ico path[fill="rgba(255,255,255,1)"] { fill: #111111; }
+.spy-solid .spy-ico [stroke="#FFFFFF"], .spy-solid .spy-ico [stroke="rgba(255,255,255,1)"] { stroke: #111111; }

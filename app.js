@@ -304,7 +304,7 @@
   // 지도 화면(R-지도 2)은 map.js가 실제 지도·시트를 얹음
   const MAPAPI = { Z: () => Z, VHD: () => VHD, toast: t => toast(t), S };
   // 12-05 팀 피드백 동작(extras.js)이 쓰는 도구
-  if (window.EXTRAS) window.EXTRAS.init({ vars, zr, Z: () => Z, VHD: () => VHD, apply: (el, a) => applyBindings(el, a), fit: s => fitScroll(s), toast: t => toast(t), cur: () => cur, localBox, EASE_SOFT, EASE_IOS, NOANIM });
+  if (window.EXTRAS) window.EXTRAS.init({ vars, zr, Z: () => Z, VHD: () => VHD, apply: (el, a) => applyBindings(el, a), fit: s => fitScroll(s), toast: t => toast(t), cur: () => cur, localBox, bar: (c, el) => setBar(c || (el && TOPC[el.dataset.sid]) || '#F7F7FB', 0), EASE_SOFT, EASE_IOS, NOANIM });
   function build(id) {
     const s = S[id];
     const el = document.createElement('div');
@@ -598,7 +598,7 @@
     {   // 상태 바 색: 시트면 아래 화면 색 위에 어둡게 막을 덮은 색, 아니면 그 화면 맨 위 색. 넘김이 반쯤 됐을 때 바꿈
       const under = newSheet ? (oldSheet ? old && old.under : old) : null;
       const dim = newSheet && sheetOf(el).querySelector('.sheet-dim');
-      const c = under ? overC(TOPC[under.dataset.sid] || '#F7F7FB', dim && dim.style.background) : (TOPC[id] || '#F7F7FB');
+      const c = under ? overC(TOPC[under.dataset.sid] || '#F7F7FB', dim && dim.style.background) : (el._bar || TOPC[id] || '#F7F7FB');   // 12-07 el._bar: 화면이 스크롤로 머리 색을 바꾼 경우(03-02)
       const ty = tr && tr.type;
       const half = !old || old === el || NOANIM ? 0 : newSheet !== oldSheet ? 150 : ty === 'DISSOLVE' ? Math.round((tr.ms || 260) / 2)
         : /SMART|SCROLL/.test(ty || '') ? 210 : ty && ty !== 'INSTANT' ? 130 : 0;
